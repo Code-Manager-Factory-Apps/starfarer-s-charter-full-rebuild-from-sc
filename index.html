@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Starfarer's Charter</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #070b14;
+    --surface: rgba(13, 21, 38, 0.92);
+    --surface-solid: #0d1526;
+    --card: #121d33;
+    --border: rgba(100, 181, 246, 0.25);
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --emerald: #34d399;
+    --crimson: #f87171;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    touch-action: none;
+  }
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  canvas#space {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* Top HUD */
+  #hud {
+    position: absolute;
+    top: calc(8px + var(--safe-top));
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+    gap: 8px;
+  }
+  .hud-left {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    backdrop-filter: blur(8px);
+    min-width: 168px;
+    pointer-events: auto;
+  }
+  .hud-sector {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .hud-stats {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .stat-cr { color: var(--gold); }
+  .stat-gl { color: var(--emerald); }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .bar-track {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.2s ease;
+  }
+  .bar-hull { background: linear-gradient(90deg, #ef4444, #34d399); }
+  .bar-shield { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+  .hud-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .hud-btns {
+    display: flex;
+    gap: 6px;
+  }
+  .top-btn {
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+  }
+  .top-btn:active { transform: scale(0.96); }
+  #scanner {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: rgba(7, 11, 20, 0.85);
+    display: block;
+  }
+
+  /* Combat Banner */
+  #combat-bar {
+    position: absolute;
+    top: calc(108px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(127, 29, 29, 0.9);
+    border: 1px solid rgba(248, 113, 113, 0.5);
+    border-radius: 99px;
+    padding: 5px 14px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    z-index: 10;
+  }
+  #combat-bar.visible { display: flex; }
+  #btn-retreat {
+    min-height: 30px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(0,0,0,0.35);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Fixed Bottom Control Zone */
+  #controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(14px + var(--safe-bottom));
+    padding: 0 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 15;
+  }
+  #joystick-pad {
+    position: relative;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.12) 0%, rgba(15, 23, 42, 0.55) 70%);
+    border: 2px solid rgba(56, 189, 248, 0.35);
+    pointer-events: auto;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #joystick-ring {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 1px dashed rgba(56, 189, 248, 0.25);
+    pointer-events: none;
+  }
+  #joystick-nub {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+    border: 2px solid rgba(255,255,255,0.6);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+    transform: translate(0px, 0px);
+    pointer-events: none;
+  }
+  .action-cluster {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    pointer-events: auto;
+  }
+  .action-btn {
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.28);
+    color: #fff;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    transition: transform 0.08s ease, opacity 0.2s ease;
+  }
+  .action-btn:active { transform: scale(0.92); }
+  #btn-land {
+    width: 58px;
+    height: 58px;
+    font-size: 11px;
+    background: radial-gradient(circle at 30% 30%, #34d399, #059669);
+    opacity: 0.35;
+  }
+  #btn-land.ready {
+    opacity: 1;
+    border-color: #a7f3d0;
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.55);
+  }
+  #btn-fire {
+    width: 72px;
+    height: 72px;
+    font-size: 13px;
+    background: radial-gradient(circle at 30% 30%, #f87171, #dc2626);
+    border-color: #fecaca;
+  }
+
+  /* Toast */
+  #toast {
+    position: absolute;
+    bottom: calc(160px + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(13, 21, 38, 0.94);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 7px 14px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    z-index: 18;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  /* Fullscreen Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(7, 11, 20, 0.94);
+    backdrop-filter: blur(10px);
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    padding: calc(16px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+    overflow-y: auto;
+  }
+  .overlay.open { display: flex; }
+  .overlay-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .overlay-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .overlay-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .card-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+  .card-prose {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--text);
+    margin: 0 0 12px;
+  }
+  .delayed-banner {
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .choice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .btn {
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.85);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: #60a5fa;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+  }
+  .btn-danger {
+    background: rgba(153, 27, 27, 0.75);
+    border-color: #f87171;
+    justify-content: center;
+  }
+  .gate-tag {
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: rgba(251, 191, 36, 0.16);
+    color: var(--gold);
+    white-space: nowrap;
+  }
+  .delta-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .delta-pill {
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .delta-pos { color: var(--emerald); border-color: rgba(52, 211, 153, 0.4); }
+  .delta-neg { color: var(--crimson); border-color: rgba(248, 113, 113, 0.4); }
+
+  .ship-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .log-entry {
+    padding: 10px 12px;
+    border-left: 3px solid var(--accent);
+    background: rgba(15, 23, 42, 0.65);
+    border-radius: 0 10px 10px 0;
+    margin-bottom: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .log-tag {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="space"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hud-sector">
+        <span id="hud-sector-name">Kepler Sector</span>
+        <span id="hud-speed">0 m/s</span>
+      </div>
+      <div class="hud-stats">
+        <span class="stat-cr">CR: <span id="hud-credits">150</span></span>
+        <span class="stat-gl">GLORY: <span id="hud-glory">2</span></span>
+      </div>
+      <div class="bar-row">
+        <span>HULL</span>
+        <div class="bar-track"><div id="bar-hull" class="bar-fill bar-hull" style="width:100%"></div></div>
+        <span id="hud-hull">100</span>
+      </div>
+      <div class="bar-row">
+        <span>SHLD</span>
+        <div class="bar-track"><div id="bar-shield" class="bar-fill bar-shield" style="width:100%"></div></div>
+        <span id="hud-shield">50</span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-btns">
+        <button id="btn-fleet" class="top-btn" type="button">Fleet</button>
+        <button id="btn-menu" class="top-btn" type="button">Menu</button>
+      </div>
+      <canvas id="scanner" width="72" height="72"></canvas>
+    </div>
+  </div>
+
+  <!-- Combat Banner -->
+  <div id="combat-bar">
+    <span id="combat-status">Raiders Engaging</span>
+    <button id="btn-retreat" type="button">Retreat</button>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- Fixed Bottom Controls -->
+  <div id="controls">
+    <div id="joystick-pad" aria-label="Flight Joystick">
+      <div id="joystick-ring"></div>
+      <div id="joystick-nub"></div>
+    </div>
+    <div class="action-cluster">
+      <button id="btn-land" class="action-btn" type="button" aria-label="Land">LAND</button>
+      <button id="btn-fire" class="action-btn" type="button" aria-label="Fire">FIRE</button>
+    </div>
+  </div>
+
+  <!-- Briefing / How to Play Overlay -->
+  <div id="overlay-briefing" class="overlay open">
+    <div class="overlay-header">
+      <div>
+        <div class="overlay-title">Starfarer's Charter</div>
+        <div class="overlay-sub">Kepler Sector — Flight Briefing</div>
+      </div>
+    </div>
+    <div class="card-box">
+      <div class="card-title">Welcome Aboard, Captain</div>
+      <p id="briefing-text" class="card-prose">
+        You command the light corvette Meridian across the frontier of Kepler Sector. Use the translucent virtual joystick pad in the bottom-left corner to steer and thrust: drag the thumb nub past the inner dead zone to turn your bow and ignite main engines, and release it at any time to glide on inertia without burning fuel. On the bottom-right, tap the red FIRE button to loose plasma bolts at hostile raiders, or tap the emerald LAND button whenever it lights up near Kepler Reach, Tinker's Yard, or Vespera. Every port visit unfolds through story decision cards where your promises, bribes, and rescues echo later across the sector. On desktop, you may also steer with WASD or arrow keys, fire with Space, land with E, and inspect your Fleet with F.
+      </p>
+      <button id="btn-start-game" class="btn btn-primary" type="button">Launch Charter</button>
+    </div>
+  </div>
+
+  <!-- Planet / Event / Battle Result Overlay -->
+  <div id="overlay-card" class="overlay">
+    <div class="overlay-header">
+      <div>
+        <div id="card-overlay-title" class="overlay-title">Planet</div>
+        <div id="card-overlay-sub" class="overlay-sub">Encounter</div>
+      </div>
+      <button id="btn-depart-top" class="top-btn" type="button" style="display:none">Depart</button>
+    </div>
+    <div id="card-body"></div>
+  </div>
+
+  <!-- Fleet Overlay -->
+  <div id="overlay-fleet" class="overlay">
+    <div class="overlay-header">
+      <div>
+        <div class="overlay-title">Fleet Roster</div>
+        <div id="fleet-count-sub" class="overlay-sub">Fleet 1/3</div>
+      </div>
+      <button id="btn-close-fleet" class="top-btn" type="button">Close</button>
+    </div>
+    <div id="fleet-body"></div>
+  </div>
+
+  <!-- Menu Overlay -->
+  <div id="overlay-menu" class="overlay">
+    <div class="overlay-header">
+      <div>
+        <div class="overlay-title">Charter Menu</div>
+        <div class="overlay-sub">Ship Systems &amp; Logs</div>
+      </div>
+      <button id="btn-close-menu" class="top-btn" type="button">Resume</button>
+    </div>
+    <div class="choice-list">
+      <button id="menu-resume" class="btn btn-primary" type="button">Resume Flight</button>
+      <button id="menu-sound" class="btn" type="button">Sound: ON</button>
+      <button id="menu-log" class="btn" type="button">Captain's Log</button>
+      <button id="menu-howto" class="btn" type="button">How to Play</button>
+      <button id="menu-battle" class="btn" type="button">Skirmish: Engage Raiders</button>
+      <button id="menu-newgame" class="btn btn-danger" type="button">New Game</button>
+    </div>
+    <div id="menu-subpanel" style="margin-top:14px;"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const SAVE_KEY = 'starfarers_charter_v1';
+  const WORLD_RADIUS = 1350;
+
+  // --- Web Audio Synthesizer ---
+  const AudioSys = {
+    ctx: null,
+    muted: false,
+    humOsc: null,
+    humGain: null,
+    unlock() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      // Subtle engine hum
+      this.humOsc = this.ctx.createOscillator();
+      this.humGain = this.ctx.createGain();
+      this.humOsc.type = 'triangle';
+      this.humOsc.frequency.value = 55;
+      this.humGain.gain.value = 0;
+      this.humOsc.connect(this.humGain);
+      this.humGain.connect(this.ctx.destination);
+      this.humOsc.start();
+    },
+    setThrust(amount) {
+      if (!this.ctx || !this.humGain) return;
+      const target = this.muted ? 0 : Math.min(0.05, amount * 0.05);
+      this.humGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
+      this.humOsc.frequency.setTargetAtTime(52 + amount * 38, this.ctx.currentTime, 0.08);
+    },
+    tone(freq, dur, type = 'sine', vol = 0.1, slide = 0) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    },
+    laser() { this.tone(680, 0.11, 'sawtooth', 0.07, -420); },
+    hit() { this.tone(160, 0.14, 'square', 0.09, -90); },
+    chime() {
+      this.tone(523, 0.12, 'sine', 0.08);
+      setTimeout(() => this.tone(659, 0.16, 'sine', 0.08), 80);
+    }
+  };
+
+  // --- World Definitions ---
+  const PLANETS = [
+    {
+      id: 'kepler',
+      name: 'Kepler Reach',
+      role: 'Frontier Port',
+      x: 260,
+      y: -180,
+      r: 44,
+      color: '#38bdf8',
+      ring: '#fbbf24'
+    },
+    {
+      id: 'tinker',
+      name: "Tinker's Yard",
+      role: 'Orbital Shipyard',
+      x: -310,
+      y: -250,
+      r: 40,
+      color: '#f97316',
+      ring: '#94a3b8'
+    },
+    {
+      id: 'vespera',
+      name: 'Vespera',
+      role: 'Quiet World',
+      x: 110,
+      y: 340,
+      r: 38,
+      color: '#34d399',
+      ring: null
+    }
+  ];
+
+  const JUMP_GATE = {
+    id: 'gate',
+    name: 'Aurelia Jump Gate',
+    x: -240,
+    y: 280,
+    r: 34
+  };
+
+  // --- Decision Card Data (40-70 word prose per card) ---
+  function getPlanetDeck(planetId, s) {
+    if (planetId === 'kepler') {
+      return [
+        {
+          id: 'k_inspect',
+          title: 'Dock Inspection',
+          prose: 'Customs Officer Halen boards your airlock with a humming manifest slate. Behind him, two dockhands eye your forward cargo locker. Halen taps his stylus against the bulkhead and asks whether the Meridian carries undeclared frontier relays or standard charter provisions.',
+          choices: [
+            {
+              label: 'Present an honest manifest',
+              deltas: { credits: 10, glory: 1, hull: 0 },
+              flag: 'honest_manifest',
+              log: 'Kepler Reach: Declared an honest manifest to Customs Officer Halen.',
+              result: 'Halen nods with quiet respect, stamps your charter seal, and waves off the dock surcharge.'
+            },
+            {
+              label: 'Slip Halen a quiet bribe',
+              gate: { stat: 'credits', val: 25, text: 'Needs Credits 25' },
+              deltas: { credits: -25, glory: -1, hull: 0 },
+              flag: 'bribed_customs',
+              log: 'Kepler Reach: Paid off customs to skip cargo inspection.',
+              result: 'Halen pockets the cred-chit without blinking and clears your berth in seconds.'
+            },
+            {
+              label: 'Invoke Starfarer Charter immunity',
+              gate: { stat: 'glory', val: 2, text: 'Needs Glory 2' },
+              deltas: { credits: 20, glory: 1, hull: 0 },
+              flag: 'charter_respected',
+              log: 'Kepler Reach: Invoked Charter immunity at dockside.',
+              result: 'Recognizing your reputation, Halen salutes and waives your port docking fees entirely.'
+            }
+          ]
+        },
+        {
+          id: 'k_trader',
+          title: "Trader's Offer",
+          prose: 'Merchant Vane flags you down beside a stack of frost-sealed spice canisters. His usual courier jumped early, leaving him with urgent freight bound for the outer rim. He offers either a cut-rate crate of starlight saffron or a small advance if you vouch for his cargo.',
+          choices: [
+            {
+              label: 'Buy and flip his saffron crate',
+              gate: { stat: 'credits', val: 30, text: 'Needs Credits 30' },
+              deltas: { credits: 45, glory: 0, hull: 0 },
+              flag: 'trader_favor',
+              log: 'Kepler Reach: Helped Merchant Vane move his saffron cargo.',
+              result: 'You broker the crate to a port factor before sundown, netting a tidy profit and Vane’s gratitude.'
+            },
+            {
+              label: 'Vouch for Vane with the harbormaster',
+              deltas: { credits: 15, glory: 1, hull: 0 },
+              flag: 'trader_favor',
+              log: 'Kepler Reach: Vouched for Merchant Vane; he owes you a favour.',
+              result: 'Vane clasps your wrist in relief. He pays a finder’s fee and promises to return the favour.'
+            },
+            {
+              label: 'Decline and keep moving',
+              deltas: { credits: 0, glory: 0, hull: 0 },
+              result: 'Vane shrugs, tips his cap, and turns back toward the busy freight concourse.'
+            }
+          ]
+        },
+        {
+          id: 'k_pilot',
+          title: 'Stranded Pilot',
+          prose: 'Near Bay Four, a young interceptor pilot named Lyra sits beside a scorched flight pack. Raiders crippled her wingman two jumps out, and her berth credits ran dry yesterday. She asks for passage aboard the Meridian until she can square her ledger.',
+          choices: [
+            {
+              label: 'Grant Lyra free berth aboard',
+              deltas: { credits: -10, glory: 2, hull: 0 },
+              flag: 'helped_pilot',
+              log: 'Kepler Reach: Granted Pilot Lyra free berth aboard the Meridian.',
+              result: 'Lyra shoulders her pack with a fierce grin. She vows she will fly on your wing when it counts.'
+            },
+            {
+              label: 'Charge her standard passage fare',
+              deltas: { credits: 25, glory: 0, hull: 0 },
+              result: 'Lyra counts out her last silver chits without complaint and takes a bunk near the reactor.'
+            },
+            {
+              label: 'Turn her away at the gangway',
+              deltas: { credits: 0, glory: -1, hull: 0 },
+              result: 'Lyra watches your hatch seal in silence before walking back into the neon rain.'
+            }
+          ]
+        },
+        {
+          id: 'k_rumour',
+          title: 'Raider Rumour',
+          prose: 'Inside the Brass Sextant cantina, two salvage haulers trade hushed warnings about a Redwake raider pair lurking near the distress beacon. Their captain, Ironjaw, has been ambushing lone corvettes and stripping their shield coils before patrol cutters can respond.',
+          choices: [
+            {
+              label: 'Log the raider vector for patrol',
+              deltas: { credits: 15, glory: 1, hull: 0 },
+              flag: 'raider_intel',
+              log: 'Kepler Reach: Logged Redwake raider ambush vectors.',
+              result: 'The port marshal wires a spotter bonus to your account and marks the beacon as hostile.'
+            },
+            {
+              label: 'Press the haulers for weak spots',
+              deltas: { credits: 0, glory: 1, hull: 0 },
+              flag: 'raider_intel',
+              log: 'Kepler Reach: Learned Redwake raider shield frequencies.',
+              result: 'They sketch Ironjaw’s flank blind spots on a napkin, sharpening your gunners for a fight.'
+            }
+          ]
+        },
+        {
+          id: 'k_board',
+          title: 'Contract Board',
+          prose: 'The illuminated charter board hums beside the main lift, scrolling fresh postings for licensed captains. Two notices glow brightest: an active bounty on the Redwake raiders near the beacon, and an urgent sealed courier pouch destined for Tinker’s Yard.',
+          choices: [
+            {
+              label: 'Accept the Redwake Bounty',
+              deltas: { credits: 20, glory: 1, hull: 0 },
+              flag: 'bounty_taken',
+              log: 'Contract: Accepted Redwake Raider bounty (reward on kill).',
+              result: 'You download the bounty warrant and an advance stipend. Patrol will pay extra when raiders fall.'
+            },
+            {
+              label: 'Take the Sealed Courier Run',
+              deltas: { credits: 35, glory: 0, hull: 0 },
+              flag: 'courier_run',
+              log: 'Contract: Carrying sealed courier pouch for Tinker’s Yard.',
+              result: 'The dispatch lock snaps shut onto your belt, paying an immediate advance for swift delivery.'
+            },
+            {
+              label: 'Leave the board for now',
+              deltas: { credits: 0, glory: 0, hull: 0 },
+              result: 'You step away from the board, keeping your charter schedule open for your own course.'
+            }
+          ]
+        }
+      ];
+    }
+
+    if (planetId === 'tinker') {
+      const cards = [
+        {
+          id: 't_hull',
+          title: 'Haggling Over Hull Plate',
+          prose: "Foreman Brigg squints through welding goggles at the scorch marks along your port strake. His gantry cranes groan overhead as sparks cascade across the drydock floor. Brigg quotes a steep price for military-grade hull plating, though his ledger looks eager for steady coin.",
+          choices: [
+            {
+              label: 'Haggle with your Charter standing',
+              gate: { stat: 'glory', val: 2, text: 'Needs Glory 2' },
+              deltas: { credits: -15, glory: 1, hull: 25 },
+              result: 'Brigg laughs, respects your nerve, and welds fresh plates onto your hull at half cost.'
+            },
+            {
+              label: 'Pay his standard yard rate',
+              gate: { stat: 'credits', val: 30, text: 'Needs Credits 30' },
+              deltas: { credits: -30, glory: 0, hull: 25 },
+              result: 'The yard crew seals every micro-fracture cleanly, leaving your armor taut and gleaming.'
+            },
+            {
+              label: 'Skip plating for now',
+              deltas: { credits: 0, glory: 0, hull: 0 },
+              result: 'Brigg shrugs and waves his torch toward the next berth.'
+            }
+          ]
+        },
+        {
+          id: 't_gun',
+          title: "Mechanic's Used-Gun Offer",
+          prose: "A grease-stained ordnance tech beckons you behind a stack of thrusters. She uncovers a salvaged twin-coil plasma emitter pulled from a retired navy cutter. Its casing is pitted, yet the focusing crystal still hums with sharp blue light.",
+          choices: [
+            {
+              label: 'Buy and mount the twin-coil',
+              gate: { stat: 'credits', val: 40, text: 'Needs Credits 40' },
+              deltas: { credits: -40, glory: 1, hull: 0 },
+              flag: 'upgraded_guns',
+              log: "Tinker's Yard: Mounted salvaged twin-coil plasma emitter.",
+              result: 'Your forward hardpoint locks in with a crisp chime, boosting your flagship cannon output.'
+            },
+            {
+              label: 'Inspect the wiring for scrap',
+              deltas: { credits: 15, glory: 0, hull: 0 },
+              result: 'You spot a cracked capacitor, pass on the gun, and trade her a spare fuse for 15 Credits.'
+            }
+          ]
+        },
+        {
+          id: 't_salvage',
+          title: 'Drydock Salvage',
+          prose: 'At the edge of Slip Nine, a tugboat has hauled in the cracked prow of an old survey barge. Brigg grants visiting captains first pick of the outer locker before the plasma cutters slice the hulk into raw slag.',
+          choices: [
+            {
+              label: 'Recover the intact data core',
+              deltas: { credits: 25, glory: 1, hull: 0 },
+              result: 'The core still holds clean star-lane telemetry, worth both coin and respect at the guild.'
+            },
+            {
+              label: 'Strip armor plates for yourself',
+              deltas: { credits: 0, glory: 0, hull: 15 },
+              result: 'You bolt two sound plates straight onto your dorsal hull without spending a single credit.'
+            }
+          ]
+        }
+      ];
+
+      // Delayed consequence card on Tinker's Yard!
+      if (s.flags.helped_pilot && !s.flags.lyra_joined) {
+        cards.push({
+          id: 't_consequence_pilot',
+          title: 'A Debt Repaid',
+          delayedBanner: 'Because of your decision at Kepler Reach to grant Lyra free berth, she tracked down a surplus scout hull here.',
+          prose: 'Pilot Lyra waves from the upper catwalk beside a sleek, freshly painted scout interceptor. She spent the night tuning its thrusters and clearing its transponder with the yardmaster. She salutes smartly and asks to formally join your wing as an escort.',
+          choices: [
+            {
+              label: 'Welcome Lyra to your fleet',
+              deltas: { credits: 0, glory: 2, hull: 0 },
+              flag: 'lyra_joined',
+              grantFreeEscort: 'Lyra Dart',
+              log: 'Consequence: Pilot Lyra joined your fleet as a free escort!',
+              result: 'Lyra’s scout lifts off the pad and locks into formation beside the Meridian.'
+            }
+          ]
+        });
+      } else if (s.flags.courier_run && !s.flags.courier_delivered) {
+        cards.push({
+          id: 't_consequence_courier',
+          title: 'Sealed Pouch Delivered',
+          delayedBanner: 'Because of your decision at Kepler Reach to take the courier run, the yardmaster awaits your pouch.',
+          prose: 'Yardmaster Vance meets you at the airlock with a biometric scanner. When the Kepler Reach dispatch lock chimes green, he lets out a long breath and transfers your completion bonus directly to the Meridian’s charter account.',
+          choices: [
+            {
+              label: 'Hand over the sealed pouch',
+              deltas: { credits: 55, glory: 1, hull: 0 },
+              flag: 'courier_delivered',
+              log: "Consequence: Delivered Kepler Reach courier pouch to Tinker's Yard.",
+              result: 'Vance signs your receipt with a flourish and adds a priority dockyard commendation.'
+            }
+          ]
+        });
+      } else if (s.flags.trader_favor && !s.flags.vane_repaid) {
+        cards.push({
+          id: 't_consequence_vane',
+          title: "Vane's Gratitude",
+          delayedBanner: 'Because of your decision at Kepler Reach to help Merchant Vane, his factor here honours your tab.',
+          prose: 'A dockside clerk steps forward holding a stamped credit voucher bearing Merchant Vane’s personal seal. Word of your fair dealing at Kepler Reach traveled ahead of your hull, and Vane left instructions to settle your berth and supply fees.',
+          choices: [
+            {
+              label: 'Redeem Vane’s voucher',
+              deltas: { credits: 50, glory: 1, hull: 10 },
+              flag: 'vane_repaid',
+              log: "Consequence: Merchant Vane's factor repaid your favour at Tinker's Yard.",
+              result: 'The clerk credits your ledger and tops off your hull sealants at no charge.'
+            }
+          ]
+        });
+      } else {
+        cards.push({
+          id: 't_consequence_default',
+          title: 'Dockyard Inspection',
+          prose: 'Before clearing your departure vector, the yardmaster walks your keel one last time. He checks your beacon transponder, stamps your hull certificate, and reminds you that Tinker’s Yard always keeps spare scout hulls ready for captains with coin.',
+          choices: [
+            {
+              label: 'Thank the yardmaster',
+              deltas: { credits: 10, glory: 0, hull: 0 },
+              result: 'He tosses you a spare fuel voucher and clears your launch clamps.'
+            }
+          ]
+        });
+      }
+      return cards;
+    }
+
+    // Vespera (Quiet world)
+    const vCards = [
+      {
+        id: 'v_survey',
+        title: 'Orbital Listening Post',
+        prose: 'Vespera’s indigo cloudbanks part beneath your keel, revealing an ancient stone observatory perched above a quiet sea. Its brass dishes turn slowly toward the Meridian, broadcasting a gentle carrier wave on an old Starfarer frequency.',
+        choices: [
+          {
+            label: 'Hail the observatory keepers',
+            deltas: { credits: 0, glory: 2, hull: 0 },
+            flag: 'vespera_friend',
+            log: 'Vespera: Greeted the observatory keepers peacefully.',
+            result: 'An elderly archivist answers in warm tones, logging your charter name in their sky-chronicle.'
+          },
+          {
+            label: 'Scan the ruins from high orbit',
+            deltas: { credits: 25, glory: 0, hull: 0 },
+            result: 'Your sensors map a vein of rare prism quartz along the ridge, valuable to any port factor.'
+          }
+        ]
+      },
+      {
+        id: 'v_basin',
+        title: 'Crystal Basin Negotiation',
+        prose: 'Down in the mist-wrapped basin, local harvesters gather luminous salt crystals into woven baskets. Their elder asks whether your crew brings medicine and spare battery cells, or only hard-edged demands from the inner ports.',
+        choices: [
+          {
+            label: 'Share medical supplies fairly',
+            gate: { stat: 'credits', val: 15, text: 'Needs Credits 15' },
+            deltas: { credits: 35, glory: 2, hull: 0 },
+            result: 'Grateful for the aid, the elder trades a pouch of high-grade prism salt worth far more than your stock.'
+          },
+          {
+            label: 'Offer Charter protection',
+            gate: { stat: 'glory', val: 3, text: 'Needs Glory 3' },
+            deltas: { credits: 45, glory: 1, hull: 0 },
+            result: 'Your name carries weight here. The harvesters pay a voluntary tribute for your patrol seal.'
+          },
+          {
+            label: 'Part ways peacefully',
+            deltas: { credits: 0, glory: 0, hull: 0 },
+            result: 'You share tea beside the basin fire before ascending back to your shuttle.'
+          }
+        ]
+      },
+      {
+        id: 'v_hermit',
+        title: 'Hermit Cartographer',
+        prose: 'A retired navigator named Solis lives in a glass dome overlooking Vespera’s southern glacier. Hearing your thruster chime, she invites you inside and spreads a hand-inked chart of Kepler Sector across her oak table.',
+        choices: [
+          {
+            label: 'Copy her hidden slipstream routes',
+            deltas: { credits: 20, glory: 1, hull: 0 },
+            result: 'Her notes shave hours off sector crossings and earn a tidy fee from the guild.'
+          },
+          {
+            label: 'Listen to her sector tales',
+            deltas: { credits: 0, glory: 2, hull: 10 },
+            result: 'Solis shares hull-patching tricks from the old wars, helping your crew reinforce the bulkheads.'
+          }
+        ]
+      }
+    ];
+
+    if (s.flags.honest_manifest && !s.flags.vespera_honored) {
+      vCards.push({
+        id: 'v_consequence',
+        title: 'Word of Honour',
+        delayedBanner: 'Because of your decision at Kepler Reach to declare an honest manifest, the keepers trust your seal.',
+        prose: 'Before you lift off, the observatory archivist presents a small brass astrolabe. News of your clean charter at Kepler Reach reached Vespera on the morning courier wave, and the keepers wish to honour a captain who keeps her word.',
+        choices: [
+          {
+            label: 'Accept the brass astrolabe',
+            deltas: { credits: 30, glory: 2, hull: 0 },
+            flag: 'vespera_honored',
+            log: 'Consequence: Vespera keepers honoured your reputation from Kepler Reach.',
+            result: 'You mount the astrolabe on the Meridian’s bridge, proud of the reputation you built.'
+          }
+        ]
+      });
+    } else {
+      vCards.push({
+        id: 'v_shrine',
+        title: 'Twilight Departure',
+        prose: 'Twin moons rise over Vespera’s quiet sea as your shuttles cycle back into the Meridian’s belly. The air here smells of rain and pine, a rare stillness before the humming lanes of Kepler Sector.',
+        choices: [
+          {
+            label: 'Log a peaceful departure',
+            deltas: { credits: 10, glory: 1, hull: 0 },
+            result: 'Your crew returns to stations rested and sharp, ready for whatever waits in the dark.'
+          }
+        ]
+      });
+    }
+    return vCards;
+  }
+
+  function getSpaceEventCard(evId) {
+    if (evId === 'distress') {
+      return {
+        title: 'Distress Beacon',
+        sub: 'Automated SOS Signal',
+        prose: 'An emergency buoy spins lazily through a cloud of shattered cargo pods. As your sensors lock onto its faint pulse, two Redwake raider silhouettes peel out from behind an asteroid, weapons hot and jamming your hail!',
+        choices: [
+          {
+            label: 'Engage the Redwake Raiders!',
+            deltas: { credits: 0, glory: 1, hull: 0 },
+            triggerCombat: true,
+            result: 'Battle stations sound across the Meridian! Target the raiders and bring your cannons to bear.'
+          },
+          {
+            label: 'Snatch a drifting pod and boost clear',
+            deltas: { credits: 25, glory: -1, hull: -10 },
+            result: 'You snag a supply pod under grazing fire and burn hard out of the ambush zone.'
+          }
+        ]
+      };
+    }
+    if (evId === 'hail') {
+      return {
+        title: 'Trader Hail',
+        sub: 'Passing Freighter',
+        prose: 'A heavy ore hauler, the <em>Copper Finch</em>, hails you on open band. Her captain reports a fouled coolant valve and offers a crate of refined titanium alloy in exchange for emergency repair drones or a small credit transfer.',
+        choices: [
+          {
+            label: 'Send repair drones and aid',
+            gate: { stat: 'credits', val: 20, text: 'Needs Credits 20' },
+            deltas: { credits: 40, glory: 1, hull: 0 },
+            log: 'Space Event: Assisted the Copper Finch with coolant repairs.',
+            result: 'The Finch’s captain cheers over comms and jettisons a high-value alloy pod for your hold.'
+          },
+          {
+            label: 'Wish them luck and hold course',
+            deltas: { credits: 0, glory: 0, hull: 5 },
+            result: 'You share diagnostic telemetry and keep your own hull plates intact.'
+          }
+        ]
+      };
+    }
+    return {
+      title: 'Derelict Hull',
+      sub: 'Drifting Wreckage',
+      prose: 'A powerless survey skiff tumbles silently in the starlight, its beacon long dead. Your scanner detects an intact auxiliary battery cell inside the forward bay, though loose debris rings the hull.',
+      choices: [
+        {
+          label: 'Send a boarding tether for the cell',
+          deltas: { credits: 30, glory: 1, hull: -5 },
+          log: 'Space Event: Salvaged auxiliary cell from derelict skiff.',
+          result: 'Debris scrapes your bow slightly, but your crew hauls in a pristine power cell.'
+        },
+        {
+          label: 'Scan and mark as a navigation hazard',
+          deltas: { credits: 10, glory: 1, hull: 0 },
+          result: 'The Starfarer guild pays a clean hazard-charting fee without risking your hull.'
+        }
+      ]
+    };
+  }
+
+  // --- Initial Game State ---
+  function createDefaultState() {
+    return {
+      credits: 150,
+      glory: 2,
+      hull: 100,
+      maxHull: 100,
+      shield: 50,
+      maxShield: 50,
+      ship: { x: 0, y: 0, vx: 0, vy: 0, angle: -Math.PI / 2 },
+      fleet: [
+        { name: 'SSV Meridian', role: 'Flagship Corvette', hull: 100, maxHull: 100, guns: 12 }
+      ],
+      formation: 'wedge',
+      flags: {},
+      planetCardIdx: { kepler: 0, tinker: 0, vespera: 0 },
+      planetDone: { kepler: false, tinker: false, vespera: false },
+      eventsCleared: {},
+      log: [
+        { tag: 'Charter', text: 'Commissioned SSV Meridian in Kepler Sector.' }
+      ],
+      soundMuted: false,
+      briefingSeen: false
+    };
+  }
+
+  let state = createDefaultState();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.credits === 'number' && parsed.ship) {
+        state = Object.assign(createDefaultState(), parsed);
+        AudioSys.muted = !!state.soundMuted;
+      }
+    } catch (_) {}
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  // --- Runtime World Entities ---
+  const stars = Array.from({ length: 140 }, (_, i) => ({
+    x: ((i * 317) % 2800) - 1400,
+    y: ((i * 541) % 2800) - 1400,
+    r: (i % 3 === 0) ? 1.8 : 1.1,
+    a: 0.35 + (i % 5) * 0.13
+  }));
+
+  const asteroids = Array.from({ length: 18 }, (_, i) => ({
+    x: Math.cos(i * 1.1) * (240 + (i % 5) * 170),
+    y: Math.sin(i * 1.3) * (240 + (i % 4) * 190),
+    vx: Math.cos(i) * 8,
+    vy: Math.sin(i * 1.7) * 8,
+    r: 12 + (i % 4) * 6,
+    rot: i
+  }));
+
+  const eventMarkers = [
+    { id: 'distress', name: 'Distress Beacon', x: -150, y: 120, color: '#f87171', r: 16 },
+    { id: 'hail', name: 'Trader Hail', x: 180, y: 110, color: '#fbbf24', r: 16 },
+    { id: 'derelict', name: 'Derelict Hull', x: 20, y: -290, color: '#a78bfa', r: 16 }
+  ];
+
+  let bullets = [];
+  let enemies = [];
+  let targetedEnemyId = null;
+  let inCombat = false;
+  let fireCooldown = 0;
+  let keys = {};
+  let activeOverlay = null;
+  let nearPlanet = null;
+  let lastTime = performance.now();
+  let toastTimer = null;
+
+  // --- DOM Refs ---
+  const canvas = document.getElementById('space');
+  const ctx = canvas.getContext('2d');
+  const scannerCanvas = document.getElementById('scanner');
+  const sctx = scannerCanvas.getContext('2d');
+  const padEl = document.getElementById('joystick-pad');
+  const nubEl = document.getElementById('joystick-nub');
+  const btnFire = document.getElementById('btn-fire');
+  const btnLand = document.getElementById('btn-land');
+  const combatBar = document.getElementById('combat-bar');
+  const toastEl = document.getElementById('toast');
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function resizeCanvas() {
+    const app = document.getElementById('app');
+    const rect = app.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(400, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // --- Virtual Joystick (ONLY steers via pad) ---
+  const stick = { active: false, pointerId: null, dx: 0, dy: 0, mag: 0, angle: 0 };
+  const PAD_RADIUS = 65;
+  const MAX_NUB = 46;
+
+  function updateStickFromClient(clientX, clientY) {
+    const rect = padEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let vx = clientX - cx;
+    let vy = clientY - cy;
+    const dist = Math.hypot(vx, vy);
+    const clamped = Math.min(dist, MAX_NUB);
+    const norm = Math.min(1, dist / PAD_RADIUS);
+    if (dist > 0.001) {
+      vx = (vx / dist) * clamped;
+      vy = (vy / dist) * clamped;
+    }
+    nubEl.style.transform = `translate(${vx.toFixed(1)}px, ${vy.toFixed(1)}px)`;
+    stick.dx = vx;
+    stick.dy = vy;
+    // Dead zone ~10%, full thrust at ~85% of radius
+    if (norm < 0.10) {
+      stick.mag = 0;
+    } else {
+      stick.mag = Math.min(1, (norm - 0.10) / 0.75);
+      stick.angle = Math.atan2(vy, vx);
+    }
+  }
+
+  function resetStick() {
+    stick.active = false;
+    stick.pointerId = null;
+    stick.dx = 0;
+    stick.dy = 0;
+    stick.mag = 0;
+    nubEl.style.transform = 'translate(0px, 0px)';
+    AudioSys.setThrust(0);
+  }
+
+  padEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    AudioSys.unlock();
+    stick.active = true;
+    stick.pointerId = e.pointerId;
+    if (padEl.setPointerCapture) {
+      try { padEl.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    updateStickFromClient(e.clientX, e.clientY);
+  });
+
+  padEl.addEventListener('pointermove', (e) => {
+    if (!stick.active || e.pointerId !== stick.pointerId) return;
+    e.preventDefault();
+    updateStickFromClient(e.clientX, e.clientY);
+  });
+
+  padEl.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== stick.pointerId) return;
+    resetStick();
+  });
+  padEl.addEventListener('pointercancel', resetStick);
+
+  // Canvas pointerdown ONLY targets enemies (never steers!)
+  canvas.addEventListener('pointerdown', (e) => {
+    AudioSys.unlock();
+    if (activeOverlay) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const wx = state.ship.x + (sx - rect.width / 2);
+    const wy = state.ship.y + (sy - rect.height / 2);
+    for (const en of enemies) {
+      if (en.hull > 0 && Math.hypot(en.x - wx, en.y - wy) < 34) {
+        targetedEnemyId = en.id;
+        showToast(`Targeted ${en.name}`);
+        return;
+      }
+    }
+  });
+
+  // Keyboard support
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space' && !activeOverlay) {
+      e.preventDefault();
+      AudioSys.unlock();
+      fireWeapons();
+    }
+    if (e.code === 'KeyE' && !activeOverlay && nearPlanet) {
+      openPlanet(nearPlanet);
+    }
+    if (e.code === 'KeyF') {
+      if (activeOverlay === 'fleet') closeOverlays();
+      else if (!activeOverlay) openFleet();
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  // --- Combat & Firing ---
+  function fireWeapons() {
+    if (fireCooldown > 0 || activeOverlay) return;
+    fireCooldown = 0.24;
+    AudioSys.laser();
+    const gunBonus = state.flags.upgraded_guns ? 6 : 0;
+    const baseDmg = 18 + gunBonus;
+    let aimAngle = state.ship.angle;
+    const target = enemies.find(en => en.id === targetedEnemyId && en.hull > 0) ||
+      enemies.find(en => en.hull > 0 && Math.hypot(en.x - state.ship.x, en.y - state.ship.y) < 320);
+    if (target) {
+      aimAngle = Math.atan2(target.y - state.ship.y, target.x - state.ship.x);
+    }
+    bullets.push({
+      x: state.ship.x + Math.cos(aimAngle) * 18,
+      y: state.ship.y + Math.sin(aimAngle) * 18,
+      vx: Math.cos(aimAngle) * 480,
+      vy: Math.sin(aimAngle) * 480,
+      life: 1.1,
+      fromPlayer: true,
+      dmg: baseDmg
+    });
+    // Escorts also fire!
+    for (let i = 1; i < state.fleet.length; i++) {
+      const pos = getEscortPos(i);
+      bullets.push({
+        x: pos.x,
+        y: pos.y,
+        vx: Math.cos(aimAngle) * 460,
+        vy: Math.sin(aimAngle) * 460,
+        life: 1.0,
+        fromPlayer: true,
+        dmg: state.fleet[i].guns
+      });
+    }
+  }
+
+  btnFire.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    AudioSys.unlock();
+    fireWeapons();
+  });
+
+  btnLand.addEventListener('click', () => {
+    AudioSys.unlock();
+    if (nearPlanet) openPlanet(nearPlanet);
+    else showToast('Fly closer to a planet to land');
+  });
+
+  document.getElementById('btn-retreat').addEventListener('click', () => {
+    enemies = [];
+    inCombat = false;
+    targetedEnemyId = null;
+    combatBar.classList.remove('visible');
+    showToast('Disengaged from skirmish');
+  });
+
+  function startSkirmish() {
+    closeOverlays();
+    inCombat = true;
+    const sx = state.ship.x;
+    const sy = state.ship.y;
+    enemies = [
+      { id: 'r1', name: 'Redwake Raider I', x: sx - 120, y: sy - 160, vx: 0, vy: 0, hull: 60, maxHull: 60, fireT: 1.0 },
+      { id: 'r2', name: 'Redwake Raider II', x: sx + 120, y: sy - 150, vx: 0, vy: 0, hull: 60, maxHull: 60, fireT: 1.4 }
+    ];
+    targetedEnemyId = 'r1';
+    combatBar.classList.add('visible');
+    showToast('Redwake Raiders engaging! Tap to target.');
+  }
+
+  function showBattleVictory() {
+    inCombat = false;
+    combatBar.classList.remove('visible');
+    const bountyBonus = state.flags.bounty_taken ? 35 : 0;
+    const crGain = 55 + bountyBonus;
+    const glGain = 2;
+    state.credits += crGain;
+    state.glory += glGain;
+    if (state.flags.bounty_taken) {
+      state.flags.bounty_paid = true;
+      state.log.push({ tag: 'Bounty', text: `Collected ${crGain} Credits for destroying Redwake Raiders.` });
+    } else {
+      state.log.push({ tag: 'Battle', text: `Defeated Redwake Raiders (+${crGain} Credits, +${glGain} Glory).` });
+    }
+    saveState();
+    AudioSys.chime();
+
+    openCardOverlay('Skirmish Victory', 'Redwake Raiders Destroyed', false);
+    const body = document.getElementById('card-body');
+    body.innerHTML = `
+      <div class="card-box">
+        <div class="card-title">Sector Cleared</div>
+        <p class="card-prose">
+          Both Redwake raiders break apart in bright arcs of plasma. Your tactical sweep recovers their intact prize locker, and patrol dispatch wires your combat bonus immediately.${bountyBonus ? ' Your Kepler Reach bounty warrant added +35 Credits.' : ''}
+        </p>
+        <div class="delta-grid">
+          <span class="delta-pill delta-pos">+${crGain} Credits</span>
+          <span class="delta-pill delta-pos">+${glGain} Glory</span>
+        </div>
+        <button id="btn-battle-continue" class="btn btn-primary" type="button">Continue</button>
+      </div>
+    `;
+    document.getElementById('btn-battle-continue').addEventListener('click', closeOverlays);
+  }
+
+  // --- Overlays & Decision Cards ---
+  function closeOverlays() {
+    document.querySelectorAll('.overlay').forEach(el => el.classList.remove('open'));
+    activeOverlay = null;
+    updateHUD();
+  }
+
+  function openCardOverlay(title, sub, showDepart) {
+    closeOverlays();
+    activeOverlay = 'card';
+    document.getElementById('card-overlay-title').textContent = title;
+    document.getElementById('card-overlay-sub').textContent = sub;
+    const depBtn = document.getElementById('btn-depart-top');
+    depBtn.style.display = showDepart ? 'inline-flex' : 'none';
+    depBtn.onclick = closeOverlays;
+    document.getElementById('overlay-card').classList.add('open');
+  }
+
+  function openPlanet(planet) {
+    AudioSys.chime();
+    state.shield = state.maxShield;
+    saveState();
+    renderPlanetView(planet);
+  }
+
+  function renderPlanetView(planet) {
+    const deck = getPlanetDeck(planet.id, state);
+    const idx = state.planetCardIdx[planet.id] || 0;
+    const done = state.planetDone[planet.id] || idx >= deck.length;
+
+    if (!done) {
+      const card = deck[idx];
+      openCardOverlay(planet.name, `${planet.role} — Event ${idx + 1} of ${deck.length}`, false);
+      const body = document.getElementById('card-body');
+      const choicesHtml = card.choices.map((ch, cIdx) => {
+        let locked = false;
+        let gateHtml = '';
+        if (ch.gate) {
+          const val = ch.gate.stat === 'glory' ? state.glory : state.credits;
+          locked = val < ch.gate.val;
+          gateHtml = `<span class="gate-tag">${ch.gate.text}</span>`;
+        }
+        return `<button class="btn choice-btn" data-cidx="${cIdx}" type="button" ${locked ? 'disabled' : ''}>
+          <span>${ch.label}</span>${gateHtml}
+        </button>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="card-box">
+          ${card.delayedBanner ? `<div class="delayed-banner">${card.delayedBanner}</div>` : ''}
+          <div class="card-title">${card.title}</div>
+          <p class="card-prose">${card.prose}</p>
+          <div class="choice-list">${choicesHtml}</div>
+        </div>
+      `;
+
+      body.querySelectorAll('.choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cIdx = Number(btn.getAttribute('data-cidx'));
+          const ch = card.choices[cIdx];
+          applyChoice(ch, () => {
+            state.planetCardIdx[planet.id] = idx + 1;
+            if (state.planetCardIdx[planet.id] >= deck.length) {
+              state.planetDone[planet.id] = true;
+            }
+            saveState();
+            renderPlanetView(planet);
+          });
+        });
+      });
+    } else {
+      renderPlanetServices(planet);
+    }
+  }
+
+  function applyChoice(ch, onContinue) {
+    const d = ch.deltas || { credits: 0, glory: 0, hull: 0 };
+    state.credits = Math.max(0, state.credits + (d.credits || 0));
+    state.glory = Math.max(0, state.glory + (d.glory || 0));
+    state.hull = Math.max(10, Math.min(state.maxHull, state.hull + (d.hull || 0)));
+    if (ch.flag) state.flags[ch.flag] = true;
+    if (ch.log) state.log.push({ tag: 'Log', text: ch.log });
+    if (ch.grantFreeEscort && state.fleet.length < 3) {
+      state.fleet.push({ name: ch.grantFreeEscort, role: 'Escort Scout', hull: 70, maxHull: 70, guns: 10 });
+    }
+    saveState();
+    updateHUD();
+    AudioSys.chime();
+
+    const pills = [
+      { label: 'Credits', val: d.credits || 0 },
+      { label: 'Glory', val: d.glory || 0 },
+      { label: 'Hull', val: d.hull || 0 }
+    ].map(p => {
+      const sign = p.val > 0 ? '+' : '';
+      const cls = p.val > 0 ? 'delta-pos' : (p.val < 0 ? 'delta-neg' : '');
+      return `<span class="delta-pill ${cls}">${sign}${p.val} ${p.label}</span>`;
+    }).join('');
+
+    const body = document.getElementById('card-body');
+    body.innerHTML = `
+      <div class="card-box">
+        <div class="card-title">Outcome</div>
+        <p class="card-prose">${ch.result}</p>
+        <div class="delta-grid">${pills}</div>
+        <button id="btn-choice-continue" class="btn btn-primary" type="button">Continue</button>
+      </div>
+    `;
+    document.getElementById('btn-choice-continue').addEventListener('click', () => {
+      if (ch.triggerCombat) {
+        startSkirmish();
+      } else {
+        onContinue();
+      }
+    });
+  }
+
+  function renderPlanetServices(planet) {
+    openCardOverlay(planet.name, 'Port Services — The port remembers you', true);
+    const body = document.getElementById('card-body');
+    const fleetCount = state.fleet.length;
+    const atMax = fleetCount >= 3;
+    const shipCost = 100;
+    const canAffordShip = state.credits >= shipCost;
+
+    let shipyardHtml = '';
+    if (planet.id === 'tinker') {
+      const blockReason = atMax
+        ? 'Fleet at maximum capacity (3/3)'
+        : (!canAffordShip ? `Needs Credits ${shipCost}` : '');
+      shipyardHtml = `
+        <div class="card-box">
+          <div class="card-title">Shipyard — Escort Hulls (Fleet ${fleetCount}/3)</div>
+          <p class="card-prose">Commission a nimble Sparrow Scout escort to fly beside the Meridian in combat and formation.</p>
+          <button id="btn-buy-escort" class="btn btn-primary" type="button" ${atMax || !canAffordShip ? 'disabled' : ''}>
+            Buy Scout Ship (${shipCost} Credits)
+          </button>
+          ${blockReason ? `<div id="shipyard-reason" style="margin-top:8px;font-size:12px;color:#fbbf24;">${blockReason}</div>` : ''}
+        </div>
+      `;
+    }
+
+    body.innerHTML = `
+      <div class="card-box">
+        <div class="card-title">${planet.name} Docking Bay</div>
+        <p class="card-prose">The port remembers you. Your shields are recharged, and dock crews stand ready to patch hull plating before you return to Kepler Sector.</p>
+        <div class="choice-list">
+          <button id="btn-repair-hull" class="btn" type="button" ${state.hull >= state.maxHull || state.credits < 20 ? 'disabled' : ''}>
+            <span>Repair Hull (+30 Hull)</span>
+            <span class="gate-tag">20 Credits</span>
+          </button>
+          <button id="btn-depart-port" class="btn btn-primary" type="button">Depart Orbit</button>
+        </div>
+      </div>
+      ${shipyardHtml}
+    `;
+
+    document.getElementById('btn-repair-hull').addEventListener('click', () => {
+      if (state.credits < 20 || state.hull >= state.maxHull) return;
+      state.credits -= 20;
+      state.hull = Math.min(state.maxHull, state.hull + 30);
+      saveState();
+      updateHUD();
+      AudioSys.chime();
+      renderPlanetServices(planet);
+    });
+    document.getElementById('btn-depart-port').addEventListener('click', closeOverlays);
+
+    const buyBtn = document.getElementById('btn-buy-escort');
+    if (buyBtn) {
+      buyBtn.addEventListener('click', () => {
+        if (state.fleet.length >= 3 || state.credits < shipCost) return;
+        state.credits -= shipCost;
+        const num = state.fleet.length;
+        state.fleet.push({
+          name: `Sparrow-${num}`,
+          role: 'Escort Scout',
+          hull: 75,
+          maxHull: 75,
+          guns: 10
+        });
+        state.log.push({ tag: 'Fleet', text: `Purchased escort Sparrow-${num} at Tinker's Yard.` });
+        saveState();
+        updateHUD();
+        AudioSys.chime();
+        showToast(`Escort Sparrow-${num} joined your wing!`);
+        renderPlanetServices(planet);
+      });
+    }
+  }
+
+  function openSpaceEvent(ev) {
+    state.eventsCleared[ev.id] = true;
+    saveState();
+    const card = getSpaceEventCard(ev.id);
+    openCardOverlay(card.title, card.sub, false);
+    const body = document.getElementById('card-body');
+    const choicesHtml = card.choices.map((ch, cIdx) => {
+      let locked = false;
+      let gateHtml = '';
+      if (ch.gate) {
+        const val = ch.gate.stat === 'glory' ? state.glory : state.credits;
+        locked = val < ch.gate.val;
+        gateHtml = `<span class="gate-tag">${ch.gate.text}</span>`;
+      }
+      return `<button class="btn choice-btn" data-cidx="${cIdx}" type="button" ${locked ? 'disabled' : ''}>
+        <span>${ch.label}</span>${gateHtml}
+      </button>`;
+    }).join('');
+
+    body.innerHTML = `
+      <div class="card-box">
+        <div class="card-title">${card.title}</div>
+        <p class="card-prose">${card.prose}</p>
+        <div class="choice-list">${choicesHtml}</div>
+      </div>
+    `;
+    body.querySelectorAll('.choice-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ch = card.choices[Number(btn.getAttribute('data-cidx'))];
+        applyChoice(ch, closeOverlays);
+      });
+    });
+  }
+
+  // --- Fleet Overlay ---
+  function openFleet() {
+    closeOverlays();
+    activeOverlay = 'fleet';
+    document.getElementById('overlay-fleet').classList.add('open');
+    renderFleet();
+  }
+
+  function renderFleet() {
+    document.getElementById('fleet-count-sub').textContent = `Fleet ${state.fleet.length}/3`;
+    const body = document.getElementById('fleet-body');
+    const shipsHtml = state.fleet.map((sh, i) => `
+      <div class="ship-row">
+        <div>
+          <div style="font-weight:700;color:#e2e8f0;">${sh.name}</div>
+          <div style="font-size:11px;color:#94a3b8;">${sh.role}</div>
+        </div>
+        <div style="text-align:right;font-size:12px;">
+          <div style="color:#34d399;">Hull ${i === 0 ? state.hull : sh.hull}/${i === 0 ? state.maxHull : sh.maxHull}</div>
+          <div style="color:#38bdf8;">Guns ${sh.guns + (i === 0 && state.flags.upgraded_guns ? 6 : 0)}</div>
+        </div>
+      </div>
+    `).join('');
+
+    body.innerHTML = `
+      <div class="card-box">
+        <div class="card-title">Active Squadron (Fleet ${state.fleet.length}/3)</div>
+        ${shipsHtml}
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button id="btn-toggle-formation" class="btn btn-primary" type="button">
+            Formation: ${state.formation.toUpperCase()}
+          </button>
+        </div>
+      </div>
+    `;
+    document.getElementById('btn-toggle-formation').addEventListener('click', () => {
+      state.formation = state.formation === 'wedge' ? 'line' : 'wedge';
+      saveState();
+      renderFleet();
+    });
+  }
+
+  document.getElementById('btn-fleet').addEventListener('click', () => {
+    AudioSys.unlock();
+    openFleet();
+  });
+  document.getElementById('btn-close-fleet').addEventListener('click', closeOverlays);
+
+  // --- Menu & Log ---
+  function openMenu() {
+    closeOverlays();
+    activeOverlay = 'menu';
+    document.getElementById('menu-sound').textContent = `Sound: ${state.soundMuted ? 'OFF' : 'ON'}`;
+    document.getElementById('menu-subpanel').innerHTML = '';
+    document.getElementById('overlay-menu').classList.add('open');
+  }
+
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    AudioSys.unlock();
+    openMenu();
+  });
+  document.getElementById('btn-close-menu').addEventListener('click', closeOverlays);
+  document.getElementById('menu-resume').addEventListener('click', closeOverlays);
+
+  document.getElementById('menu-sound').addEventListener('click', () => {
+    state.soundMuted = !state.soundMuted;
+    AudioSys.muted = state.soundMuted;
+    AudioSys.setThrust(0);
+    saveState();
+    document.getElementById('menu-sound').textContent = `Sound: ${state.soundMuted ? 'OFF' : 'ON'}`;
+  });
+
+  document.getElementById('menu-log').addEventListener('click', () => {
+    const sub = document.getElementById('menu-subpanel');
+    const entries = state.log.slice().reverse().map(e => `
+      <div class="log-entry">
+        <div class="log-tag">${e.tag}</div>
+        <div>${e.text}</div>
+      </div>
+    `).join('');
+    sub.innerHTML = `<div class="card-box"><div class="card-title">Captain's Log</div>${entries}</div>`;
+  });
+
+  document.getElementById('menu-howto').addEventListener('click', () => {
+    const sub = document.getElementById('menu-subpanel');
+    const txt = document.getElementById('briefing-text').textContent;
+    sub.innerHTML = `<div class="card-box"><div class="card-title">How to Play</div><p class="card-prose">${txt}</p></div>`;
+  });
+
+  document.getElementById('menu-battle').addEventListener('click', startSkirmish);
+
+  document.getElementById('menu-newgame').addEventListener('click', () => {
+    const sub = document.getElementById('menu-subpanel');
+    sub.innerHTML = `
+      <div class="card-box">
+        <div class="card-title">Confirm New Charter?</div>
+        <p class="card-prose">This will erase your current credits, fleet, and Captain's Log.</p>
+        <button id="btn-confirm-reset" class="btn btn-danger" type="button">Confirm Reset</button>
+      </div>
+    `;
+    document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+      localStorage.removeItem(SAVE_KEY);
+      state = createDefaultState();
+      state.briefingSeen = true;
+      enemies = [];
+      inCombat = false;
+      combatBar.classList.remove('visible');
+      saveState();
+      closeOverlays();
+      showToast('New Charter Started');
+    });
+  });
+
+  document.getElementById('btn-start-game').addEventListener('click', () => {
+    AudioSys.unlock();
+    AudioSys.chime();
+    state.briefingSeen = true;
+    saveState();
+    closeOverlays();
+  });
+
+  // --- Simulation & Rendering ---
+  function angleDiff(target, current) {
+    let d = target - current;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function getEscortPos(index) {
+    const a = state.ship.angle;
+    const fx = Math.cos(a), fy = Math.sin(a);
+    const rx = -fy, ry = fx;
+    if (state.formation === 'line') {
+      const back = 42 * index;
+      return { x: state.ship.x - fx * back, y: state.ship.y - fy * back };
+    }
+    const side = index % 2 === 1 ? -1 : 1;
+    return {
+      x: state.ship.x - fx * 34 + rx * (34 * side),
+      y: state.ship.y - fy * 34 + ry * (34 * side)
+    };
+  }
+
+  function update(dt) {
+    if (fireCooldown > 0) fireCooldown -= dt;
+
+    // Drifting asteroids
+    for (const ast of asteroids) {
+      ast.x += ast.vx * dt;
+      ast.y += ast.vy * dt;
+      ast.rot += dt * 0.4;
+      if (ast.x > WORLD_RADIUS) ast.x = -WORLD_RADIUS;
+      if (ast.x < -WORLD_RADIUS) ast.x = WORLD_RADIUS;
+      if (ast.y > WORLD_RADIUS) ast.y = -WORLD_RADIUS;
+      if (ast.y < -WORLD_RADIUS) ast.y = WORLD_RADIUS;
+    }
+
+    if (activeOverlay) return;
+
+    // Keyboard flight
+    let thrust = stick.mag;
+    let turnRate = 0;
+    const TURN_SPEED = Math.PI; // ~180 deg/s
+
+    if (keys['ArrowLeft'] || keys['KeyA']) turnRate -= TURN_SPEED;
+    if (keys['ArrowRight'] || keys['KeyD']) turnRate += TURN_SPEED;
+    if (keys['ArrowUp'] || keys['KeyW']) thrust = 1;
+
+    if (stick.mag > 0) {
+      const diff = angleDiff(stick.angle, state.ship.angle);
+      const step = Math.sign(diff) * Math.min(Math.abs(diff), TURN_SPEED * dt);
+      state.ship.angle += step;
+    } else if (turnRate !== 0) {
+      state.ship.angle += turnRate * dt;
+    }
+
+    const ACCEL = 230;
+    if (thrust > 0) {
+      state.ship.vx += Math.cos(state.ship.angle) * ACCEL * thrust * dt;
+      state.ship.vy += Math.sin(state.ship.angle) * ACCEL * thrust * dt;
+    }
+    AudioSys.setThrust(thrust);
+
+    // Gentle space drag for control
+    const drag = Math.pow(0.985, dt * 60);
+    state.ship.vx *= drag;
+    state.ship.vy *= drag;
+    const spd = Math.hypot(state.ship.vx, state.ship.vy);
+    if (spd > 240) {
+      state.ship.vx = (state.ship.vx / spd) * 240;
+      state.ship.vy = (state.ship.vy / spd) * 240;
+    }
+
+    state.ship.x += state.ship.vx * dt;
+    state.ship.y += state.ship.vy * dt;
+
+    // Keep within sector
+    const distFromCenter = Math.hypot(state.ship.x, state.ship.y);
+    if (distFromCenter > WORLD_RADIUS) {
+      state.ship.x *= WORLD_RADIUS / distFromCenter;
+      state.ship.y *= WORLD_RADIUS / distFromCenter;
+    }
+
+    // Shield passive regen
+    if (!inCombat && state.shield < state.maxShield) {
+      state.shield = Math.min(state.maxShield, state.shield + 3 * dt);
+    }
+
+    // Check near planet
+    nearPlanet = null;
+    for (const p of PLANETS) {
+      if (Math.hypot(state.ship.x - p.x, state.ship.y - p.y) < p.r + 48) {
+        nearPlanet = p;
+        break;
+      }
+    }
+    btnLand.classList.toggle('ready', !!nearPlanet);
+
+    // Check event markers
+    for (const ev of eventMarkers) {
+      if (!state.eventsCleared[ev.id] && Math.hypot(state.ship.x - ev.x, state.ship.y - ev.y) < 34) {
+        openSpaceEvent(ev);
+        return;
+      }
+    }
+
+    // Auto-fire at targeted enemy in range
+    if (inCombat && targetedEnemyId && fireCooldown <= 0) {
+      const tgt = enemies.find(e => e.id === targetedEnemyId && e.hull > 0);
+      if (tgt && Math.hypot(tgt.x - state.ship.x, tgt.y - state.ship.y) < 260) {
+        fireWeapons();
+      }
+    }
+
+    // Enemy AI
+    if (inCombat) {
+      let alive = 0;
+      for (const en of enemies) {
+        if (en.hull <= 0) continue;
+        alive++;
+        const dx = state.ship.x - en.x;
+        const dy = state.ship.y - en.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > 130) {
+          en.x += (dx / d) * 75 * dt;
+          en.y += (dy / d) * 75 * dt;
+        }
+        en.fireT -= dt;
+        if (en.fireT <= 0 && d < 300) {
+          en.fireT = 1.65;
+          bullets.push({
+            x: en.x,
+            y: en.y,
+            vx: (dx / d) * 280,
+            vy: (dy / d) * 280,
+            life: 1.2,
+            fromPlayer: false,
+            dmg: 6
+          });
+        }
+      }
+      if (alive === 0) {
+        showBattleVictory();
+        return;
+      }
+    }
+
+    // Bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0) {
+        bullets.splice(i, 1);
+        continue;
+      }
+      if (b.fromPlayer) {
+        for (const en of enemies) {
+          if (en.hull > 0 && Math.hypot(b.x - en.x, b.y - en.y) < 20) {
+            en.hull = Math.max(0, en.hull - b.dmg);
+            AudioSys.hit();
+            bullets.splice(i, 1);
+            break;
+          }
+        }
+      } else if (Math.hypot(b.x - state.ship.x, b.y - state.ship.y) < 18) {
+        AudioSys.hit();
+        if (state.shield > 0) {
+          state.shield = Math.max(0, state.shield - b.dmg);
+        } else {
+          state.hull = Math.max(10, state.hull - b.dmg);
+        }
+        bullets.splice(i, 1);
+      }
+    }
+
+    updateHUD();
+  }
+
+  function updateHUD() {
+    document.getElementById('hud-credits').textContent = Math.floor(state.credits);
+    document.getElementById('hud-glory').textContent = Math.floor(state.glory);
+    document.getElementById('hud-hull').textContent = Math.floor(state.hull);
+    document.getElementById('hud-shield').textContent = Math.floor(state.shield);
+    document.getElementById('bar-hull').style.width = `${(state.hull / state.maxHull) * 100}%`;
+    document.getElementById('bar-shield').style.width = `${(state.shield / state.maxShield) * 100}%`;
+    const spd = Math.round(Math.hypot(state.ship.vx, state.ship.vy));
+    document.getElementById('hud-speed').textContent = `${spd} m/s`;
+  }
+
+  function render() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w / 2 - state.ship.x;
+    const cy = h / 2 - state.ship.y;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Stars
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(226, 232, 240, ${s.a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Jump Gate
+    ctx.save();
+    ctx.translate(JUMP_GATE.x, JUMP_GATE.y);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, JUMP_GATE.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+    ctx.beginPath();
+    ctx.arc(0, 0, JUMP_GATE.r - 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(JUMP_GATE.name, 0, JUMP_GATE.r + 16);
+    ctx.restore();
+
+    // Planets
+    for (const p of PLANETS) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      const grad = ctx.createRadialGradient(-10, -10, 6, 0, 0, p.r);
+      grad.addColorStop(0, p.color);
+      grad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      if (p.ring) {
+        ctx.strokeStyle = p.ring;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r + 14, 12, -0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.name, 0, p.r + 18);
+      ctx.restore();
+    }
+
+    // Event Markers
+    for (const ev of eventMarkers) {
+      if (state.eventsCleared[ev.id]) continue;
+      ctx.save();
+      ctx.translate(ev.x, ev.y);
+      ctx.strokeStyle = ev.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, ev.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = ev.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(ev.name, 0, ev.r + 13);
+      ctx.restore();
+    }
+
+    // Asteroids
+    for (const ast of asteroids) {
+      ctx.save();
+      ctx.translate(ast.x, ast.y);
+      ctx.rotate(ast.rot);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-ast.r, -ast.r * 0.4);
+      ctx.lineTo(0, -ast.r);
+      ctx.lineTo(ast.r, -ast.r * 0.2);
+      ctx.lineTo(ast.r * 0.7, ast.r);
+      ctx.lineTo(-ast.r * 0.6, ast.r * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Enemies
+    for (const en of enemies) {
+      if (en.hull <= 0) continue;
+      ctx.save();
+      ctx.translate(en.x, en.y);
+      if (en.id === targetedEnemyId) {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(12, 12);
+      ctx.lineTo(-12, 12);
+      ctx.closePath();
+      ctx.fill();
+      // Enemy Hull bar
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(-16, -24, 32, 5);
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(-16, -24, 32 * (en.hull / en.maxHull), 5);
+      ctx.restore();
+    }
+
+    // Escorts
+    for (let i = 1; i < state.fleet.length; i++) {
+      const pos = getEscortPos(i);
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate(state.ship.angle);
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-9, -7);
+      ctx.lineTo(-6, 0);
+      ctx.lineTo(-9, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Player Flagship
+    ctx.save();
+    ctx.translate(state.ship.x, state.ship.y);
+    ctx.rotate(state.ship.angle);
+    if (stick.mag > 0 || keys['ArrowUp'] || keys['KeyW']) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-12, -4);
+      ctx.lineTo(-24 - Math.random() * 6, 0);
+      ctx.lineTo(-12, 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(-12, -11);
+    ctx.lineTo(-8, 0);
+    ctx.lineTo(-12, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Bullets
+    for (const b of bullets) {
+      ctx.fillStyle = b.fromPlayer ? '#7dd3fc' : '#f87171';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    renderScanner();
+  }
+
+  function renderScanner() {
+    sctx.clearRect(0, 0, 72, 72);
+    sctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+    sctx.beginPath();
+    sctx.arc(36, 36, 22, 0, Math.PI * 2);
+    sctx.stroke();
+    const scale = 32 / 700;
+    const drawDot = (wx, wy, color, size) => {
+      const dx = (wx - state.ship.x) * scale;
+      const dy = (wy - state.ship.y) * scale;
+      const d = Math.hypot(dx, dy);
+      const cx = d > 31 ? 36 + (dx / d) * 31 : 36 + dx;
+      const cy = d > 31 ? 36 + (dy / d) * 31 : 36 + dy;
+      sctx.fillStyle = color;
+      sctx.beginPath();
+      sctx.arc(cx, cy, size, 0, Math.PI * 2);
+      sctx.fill();
+    };
+    for (const p of PLANETS) drawDot(p.x, p.y, p.color, 3);
+    drawDot(JUMP_GATE.x, JUMP_GATE.y, '#e2e8f0', 2.2);
+    for (const ev of eventMarkers) {
+      if (!state.eventsCleared[ev.id]) drawDot(ev.x, ev.y, ev.color, 2);
+    }
+    for (const en of enemies) {
+      if (en.hull > 0) drawDot(en.x, en.y, '#ef4444', 2.5);
+    }
+    sctx.fillStyle = '#ffffff';
+    sctx.beginPath();
+    sctx.arc(36, 36, 2.5, 0, Math.PI * 2);
+    sctx.fill();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Expose minimal read-only state hook for automated QA verification
+  window.__GAME__ = {
+    getState: () => state,
+    getNearPlanet: () => nearPlanet,
+    getEnemies: () => enemies,
+    setPos: (x, y) => { state.ship.x = x; state.ship.y = y; state.ship.vx = 0; state.ship.vy = 0; }
+  };
+
+  // Boot
+  loadState();
+  if (state.briefingSeen) {
+    closeOverlays();
+  } else {
+    activeOverlay = 'briefing';
+  }
+  updateHUD();
+  setInterval(() => { if (!activeOverlay) saveState(); }, 4000);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
